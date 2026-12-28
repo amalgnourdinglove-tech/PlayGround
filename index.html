@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Parchisi</title>
+  <style>
+    :root{--ink:#26332f;--cream:#fff8df;--red:#f04e45;--blue:#3d86cf;--yellow:#f5c94a;--green:#57a85b}
+    *{box-sizing:border-box} body{margin:0;min-height:100vh;font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif;color:var(--ink);background:#e7dfbe;overflow:hidden}
+    .app{height:100vh;display:grid;grid-template-columns:minmax(600px,780px) 280px;gap:22px;align-items:center;justify-content:center;padding:18px}
+    .board-shell{width:min(78vh,calc(100vw - 330px),780px);aspect-ratio:1}.board{width:100%;height:100%;display:grid;grid-template:repeat(15,1fr)/repeat(15,1fr);background:#eee9d2;border:10px solid #4b3d2e;border-radius:16px;box-shadow:0 16px 35px #28382e33;overflow:hidden}
+    .cell{border:.5px solid #d7cfaf;display:flex;align-items:center;justify-content:center;position:relative;background:#fffaf0}.cell.path{background:#fffaf0}.cell.safe:after{content:'✦';font-size:clamp(10px,1.4vw,18px);color:#6d654f}.cell.red{background:#f6aaa1}.cell.blue{background:#a8c8e8}.cell.yellow{background:#f7df86}.cell.green{background:#a6d39d}.cell.base{border:4px solid #d5cba8}.base-inner{position:absolute;width:68%;height:68%;border-radius:22%;display:grid;grid-template:repeat(2,1fr)/repeat(2,1fr);place-items:center;border:3px solid #ffffff99}.base-inner.red{background:#ef6258}.base-inner.blue{background:#5598d6}.base-inner.yellow{background:#f3cb4c}.base-inner.green{background:#66b36b}
+    .base-inner .slot{width:58%;aspect-ratio:1;border-radius:50%;background:#fff4d6;box-shadow:0 2px 3px #0002}.piece{width:66%;aspect-ratio:1;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 5px #0005,inset 0 -4px 4px #0002;z-index:5;cursor:pointer;transition:.18s}.piece:hover{transform:scale(1.12)}.piece.red{background:var(--red)}.piece.blue{background:var(--blue)}.piece.yellow{background:var(--yellow)}.piece.green{background:var(--green)}
+    .cell .piece{width:62%;height:62%;}.side{width:280px;height:min(78vh,700px);background:#fffaf0;border:3px solid #4b3d2e;border-radius:18px;padding:18px;display:flex;flex-direction:column;box-shadow:0 12px 25px #28382e25}.title{text-align:center;font-family:Georgia,serif;font-size:38px;line-height:1;margin:2px 0 14px}.title b{color:#d74d44}.turn-card{border-radius:14px;padding:12px;text-align:center;background:#f0ead2;border:2px solid #ddd29f}.turn-card strong{display:block;font-size:20px}.turn-card .dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:6px}.dice-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}.dice{width:96px;height:96px;background:white;border:3px solid #44392f;border-radius:18px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:6px;padding:13px;box-shadow:0 7px 10px #0002}.pip{width:13px;height:13px;border-radius:50%;background:#362f29;align-self:center;justify-self:center}.dice.rolling{animation:roll .12s linear infinite}@keyframes roll{50%{transform:rotate(12deg) scale(.92)}}
+    button{border:0;border-radius:12px;font-weight:800;font-size:16px;font-family:inherit}.roll{width:100%;padding:13px;background:#d85a48;color:white;box-shadow:0 5px 0 #9e3e32;cursor:pointer}.roll:active{transform:translateY(3px);box-shadow:0 2px 0 #9e3e32}.roll:disabled{filter:grayscale(.6);opacity:.55;cursor:not-allowed}.status{min-height:42px;text-align:center;font-size:13px;margin:10px 0;color:#68604d}.players{display:grid;grid-template-columns:1fr 1fr;gap:7px}.player{font-size:12px;padding:7px;border-radius:9px;text-align:center;border:2px solid transparent}.player.active{border-color:#6d6045;background:#f5edc9}.player .swatch{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}.new{margin-top:9px;padding:8px;width:100%;background:#eae3cb;color:#554a36;cursor:pointer}
+    @media(max-width:900px){body{overflow:auto}.app{height:auto;min-height:100vh;grid-template-columns:1fr;gap:10px;padding:10px}.board-shell{width:min(96vw,calc(100vh - 210px));justify-self:center}.side{width:min(96vw,600px);height:auto;justify-self:center;display:grid;grid-template-columns:1fr 120px 1fr;align-items:center;padding:10px}.title{grid-column:1/-1;font-size:26px;margin:0 0 5px}.dice-wrap{grid-row:2}.dice{width:76px;height:76px;padding:10px}.status{grid-column:1/-1;margin:5px}.players{grid-column:1/-1}.new{grid-column:1/-1}.roll{font-size:14px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="board-shell"><div class="board" id="board"></div></div>
+  <aside class="side">
+    <h1 class="title"><b>P</b>ARCHISI</h1>
+    <div class="turn-card"><span class="dot" id="turnDot"></span><strong id="turnName">Red's turn</strong><small id="turnInfo">Roll the dice</small></div>
+    <div class="dice-wrap"><div class="dice" id="dice"></div><div class="status" id="status">Choose a piece after rolling</div></div>
+    <button class="roll" id="roll">ROLL DICE</button>
+    <div class="players" id="players"></div>
+    <button class="new" id="new">New game</button>
+  </aside>
+</div>
+<script>
+const board=document.getElementById('board'), diceEl=document.getElementById('dice'), statusEl=document.getElementById('status');
+const colors=['red','blue','yellow','green'], names=['Red','Blue','Yellow','Green'], colorHex=['#f04e45','#3d86cf','#f5c94a','#57a85b'];
+let turn=0,dice=0,rolled=false,gameOver=false;
+const base={red:[1,1,1,2,2,1,2,2],blue:[13,1,13,2,14,1,14,2],yellow:[13,13,13,14,14,13,14,14],green:[1,13,1,14,2,13,2,14]};
+// simple 52-track ring positions, with start offsets clockwise
+const ring=[];
+for(let c=6;c<9;c++) ring.push([c,0]); for(let r=0;r<6;r++) ring.push([9,r]);
+for(let c=10;c<15;c++) ring.push([c,6]); for(let r=6;r<9;r++) ring.push([14,r]);
+for(let c=14;c>8;c--) ring.push([c,9]); for(let r=10;r<15;r++) ring.push([9,r]);
+for(let c=8;c>5;c--) ring.push([c,14]); for(let r=14;r>8;r--) ring.push([6,r]);
+for(let c=5;c>=0;c--) ring.push([c,9]); for(let r=8;r>5;r--) ring.push([0,r]);
+for(let c=0;c<6;c++) ring.push([c,6]); for(let r=5;r>0;r--) ring.push([5,r]);
+ring.push([6,0]); ring.pop();
+// Remove accidental duplicate/bad end, exactly 52 positions
+while(ring.length>52) ring.pop();
+const starts=[40,1,14,27];
+const pieces=colors.map((c,i)=>Array.from({length:4},(_,p)=>({id:`${c}${p}`,color:c,pos:-1,index:p})));
+const homePaths={red:[[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],blue:[[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]],yellow:[[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],green:[[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]]};
+function cell(r,c){const d=document.createElement('div');d.className='cell';d.dataset.r=r;d.dataset.c=c;board.appendChild(d);return d}
+function buildBoard(){
+  board.innerHTML='';
+  for(let r=0;r<15;r++)for(let c=0;c<15;c++){const d=cell(r,c);
+    if(r<6&&c<6)d.className='cell base'; if(r<6&&c>8)d.className='cell base'; if(r>8&&c<6)d.className='cell base'; if(r>8&&c>8)d.className='cell base';
+    ring.forEach((p,i)=>{if(p[0]==r&&p[1]==c)d.className+=' path';});
+    if([1,6,8,13].includes(r)&&[1,6,8,13].includes(c)){} 
+  }
+  for(let r=0;r<15;r++)for(let c=0;c<15;c++){const d=board.children[r*15+c];
+    if(r<6&&c<6){if(r==1&&c==1)d.innerHTML='<div class="base-inner red"></div>';if(r==1&&c==1)setSlots(d,'.base-inner', 'red')}
+    if(r<6&&c>8){if(r==1&&c==13)d.innerHTML='<div class="base-inner blue"></div>';if(r==1&&c==13)setSlots(d,'.base-inner','blue')}
+    if(r>8&&c>8){if(r==13&&c==13)d.innerHTML='<div class="base-inner yellow"></div>';if(r==13&&c==13)setSlots(d,'.base-inner','yellow')}
+    if(r>8&&c<6){if(r==13&&c==1)d.innerHTML='<div class="base-inner green"></div>';if(r==13&&c==1)setSlots(d,'.base-inner','green')}
+  }
+}
+function setSlots(d,sel,color){setTimeout(()=>{const inner=d.querySelector(sel);for(let i=0;i<4;i++)inner.appendChild(document.createElement('div')).className='slot'},0)}
+function renderDice(n){diceEl.innerHTML='';for(let i=0;i<9;i++){const pip=document.createElement('i');pip.className='pip';if(!n||![[3,5,7],[1,3,5,7,9],[1,3,5,7,9],[1,3,7,9],[1,5,9],[1,3,5,7,9],[1,3,5,7,9]][n-1]?.includes(i+1))pip.style.opacity='0';diceEl.appendChild(pip)}}
+function render(){
+  document.querySelectorAll('.piece').forEach(p=>p.remove());
+  pieces.forEach((group,gi)=>group.forEach(pc=>{
+    let target;
+    if(pc.pos==-1){const pi=pc.index;const coords=[[1,1],[2,1],[1,2],[2,2]][pi];target=board.children[(gi===0?coords[0]:gi===1?coords[0]:gi===2?coords[0]:coords[0])*15+(gi===0?coords[1]:gi===1?13+coords[1]-1:gi===2?13+coords[1]-1:coords[1])];}
+    else if(pc.pos<52){const [r,c]=ring[(starts[gi]+pc.pos)%52];target=board.children[r*15+c]}
+    else {const [r,c]=homePaths[colors[gi]][pc.pos-52];target=board.children[r*15+c]}
+    if(target){const el=document.createElement('div');el.className=`piece ${pc.color}`;el.title=`${names[gi]} ${pc.index+1}`;el.onclick=()=>movePiece(pc);target.appendChild(el)}
+  }));
+  document.getElementById('turnName').textContent=gameOver?`${names[turn]} wins!`:`${names[turn]}'s turn`;
+  document.getElementById('turnDot').style.background=colorHex[turn];document.getElementById('turnInfo').textContent=rolled?'Choose a highlighted piece':'Roll the dice';
+  document.getElementById('roll').disabled=rolled||gameOver;
+  document.querySelectorAll('.player').forEach((el,i)=>el.classList.toggle('active',i===turn));
+}
+function movePiece(pc){
+  if(gameOver||pc.color!==colors[turn]||!rolled)return;
+  const gi=turn;if(pc.pos==-1){if(dice!==6)return;pc.pos=0}else if(pc.pos+dice<=57){pc.pos+=dice}else{return}
+  if(pc.pos>57)return;
+  statusEl.textContent=`${names[turn]} moved!`;rolled=false;
+  if(pc.pos===57){const won=pieces[turn].every(p=>p.pos===57);if(won){gameOver=true}}else if(dice!==6){capture(pc,gi);turn=(turn+1)%4}
+  render();
+}
+function capture(pc,gi){if(pc.pos>=52)return;const global=(starts[gi]+pc.pos)%52;for(let oi=0;oi<4;oi++){if(oi===gi)continue;pieces[oi].forEach(op=>{if(op.pos>=0&&op.pos<52&&(starts[oi]+op.pos)%52===global)op.pos=-1})}}
+function roll(){if(rolled||gameOver)return;const die=document.getElementById('dice');die.classList.add('rolling');document.getElementById('roll').disabled=true;let n=0;const iv=setInterval(()=>renderDice(n=1+Math.floor(Math.random()*6)),70);setTimeout(()=>{clearInterval(iv);die.classList.remove('rolling');dice=n;renderDice(dice);rolled=true;const gi=turn;const valid=pieces[gi].some(p=>p.pos==-1?dice===6:p.pos+dice<=57);statusEl.textContent=valid?'Pick a highlighted piece':`No move — ${names[(turn+1)%4]} goes next`;if(!valid)setTimeout(()=>{rolled=false;turn=(turn+1)%4;render();statusEl.textContent='Next player rolled';},900);render();highlight();},650)}
+function highlight(){if(!rolled)return;pieces[turn].forEach(p=>{if(p.pos==-1?dice===6:p.pos+dice<=57){} });}
+buildBoard();renderDice(0);render();
+document.getElementById('players').innerHTML=colors.map((c,i)=>`<div class="player ${i===0?'active':''}"><span class="swatch" style="background:${colorHex[i]}"></span>${names[i]}</div>`).join('');
+document.getElementById('roll').onclick=roll;
+document.getElementById('new').onclick=()=>location.reload();
+</script>
+</body>
+</html>
