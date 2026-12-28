@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><circle cx=%2232%22 cy=%2232%22 r=%2230%22 fill=%22%23ef5b63%22/><circle cx=%2232%22 cy=%2232%22 r=%2210%22 fill=%22white%22/></svg>" />
+  <title>Parchís</title>
+  <style>
+    :root { --ink:#26314b; --paper:#fbf7ee; --blue:#3d8ef7; --red:#ef5b63; --green:#47bd7a; --yellow:#ffc84a; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; overflow-x:hidden; font-family:Inter, ui-rounded, "Trebuchet MS", system-ui, sans-serif; color:var(--ink); background:radial-gradient(circle at 15% 10%,#fff 0 8%,transparent 32%), linear-gradient(135deg,#f7ead2,#ddebf1 100%); }
+    .app { min-height:100vh; display:grid; grid-template-columns:minmax(600px,780px) 280px; align-items:center; justify-content:center; gap:34px; padding:24px; }
+    .board-shell { width:min(78vh,calc(100vw - 360px),780px); aspect-ratio:1; position:relative; filter:drop-shadow(0 18px 24px rgba(61,70,83,.16)); }
+    .board { position:absolute; inset:0; border-radius:24px; background:#fdfbf5; border:8px solid #fff; box-shadow:inset 0 0 0 2px rgba(71,75,93,.08),0 2px 0 #cabfa7; overflow:hidden; }
+    .grid { position:absolute; inset:0; display:grid; grid-template-columns:repeat(15,1fr); grid-template-rows:repeat(15,1fr); }
+    .yard { position:absolute; width:40%; height:40%; z-index:2; border:2px solid rgba(255,255,255,.9); border-radius:20px; box-shadow:inset 0 0 22px rgba(0,0,0,.04); }
+    .yard.red { left:0; top:0; background:var(--red); } .yard.blue { right:0; top:0; background:var(--blue); }
+    .yard.green { left:0; bottom:0; background:var(--green); } .yard.yellow { right:0; bottom:0; background:var(--yellow); }
+    .inner-yard { position:absolute; inset:18%; border-radius:50%; background:#fffdf7; box-shadow:0 3px 12px rgba(0,0,0,.12); }
+    .yard .pawn-slot { position:absolute; width:11%; aspect-ratio:1; border-radius:50%; background:rgba(255,255,255,.95); box-shadow:inset 0 -3px 5px rgba(0,0,0,.13),0 2px 3px rgba(0,0,0,.12); z-index:4; }
+    .red .pawn-slot,.green .pawn-slot { left:29%; } .blue .pawn-slot,.yellow .pawn-slot { left:60%; }
+    .red .pawn-slot,.blue .pawn-slot { top:29%; } .green .pawn-slot,.yellow .pawn-slot { top:60%; }
+    .red .pawn-slot:nth-of-type(2),.blue .pawn-slot:nth-of-type(2),.green .pawn-slot:nth-of-type(2),.yellow .pawn-slot:nth-of-type(2) { transform:translate(100%,0); }
+    .red .pawn-slot:nth-of-type(3),.blue .pawn-slot:nth-of-type(3),.green .pawn-slot:nth-of-type(3),.yellow .pawn-slot:nth-of-type(3) { transform:translate(0,100%); }
+    .red .pawn-slot:nth-of-type(4),.blue .pawn-slot:nth-of-type(4),.green .pawn-slot:nth-of-type(4),.yellow .pawn-slot:nth-of-type(4) { transform:translate(100%,100%); }
+    .cell { border:1.5px solid #777b83; background:#fdfbf5; display:flex; align-items:center; justify-content:center; position:relative; }
+    .cell.safe::after { content:"★"; color:#8a7b5d; font-size:clamp(11px,2vh,20px); }
+    .cell.red { background:var(--red); } .cell.blue { background:var(--blue); } .cell.green { background:var(--green); } .cell.yellow { background:var(--yellow); }
+    .home { position:absolute; left:40%; top:40%; width:20%; height:20%; z-index:5; clip-path:polygon(0 0,100% 0,100% 100%,0 100%); }
+    .home::before { content:""; position:absolute; inset:0; background:conic-gradient(from 45deg,var(--blue) 0 25%,var(--yellow) 0 50%,var(--green) 0 75%,var(--red) 0); }
+    .center-star { position:absolute; inset:43%; z-index:6; display:grid; place-items:center; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.2); }
+    .pawn { position:absolute; width:5.2%; aspect-ratio:1; border-radius:50%; z-index:20; border:3px solid rgba(255,255,255,.95); box-shadow:0 3px 6px rgba(0,0,0,.28),inset 0 -5px 7px rgba(0,0,0,.15); transform:translate(-50%,-50%); transition:left .28s cubic-bezier(.2,.8,.2,1),top .28s cubic-bezier(.2,.8,.2,1),transform .15s; cursor:pointer; }
+    .pawn.red { background:var(--red); } .pawn.blue { background:var(--blue); } .pawn.green { background:var(--green); } .pawn.yellow { background:var(--yellow); }
+    .pawn.selectable { animation:pulse 1s infinite; } .pawn.selectable:hover { transform:translate(-50%,-50%) scale(1.18); }
+    @keyframes pulse { 50% { box-shadow:0 0 0 8px rgba(255,255,255,.7),0 4px 9px rgba(0,0,0,.25); } }
+    .panel { width:280px; min-height:min(620px,78vh); background:rgba(255,253,247,.92); border:1px solid rgba(255,255,255,.9); border-radius:24px; padding:24px 22px; box-shadow:0 16px 40px rgba(69,78,99,.12); backdrop-filter:blur(12px); display:flex; flex-direction:column; }
+    h1 { margin:0; text-align:center; font-family:Georgia,"Times New Roman",serif; font-size:38px; letter-spacing:-1px; color:#35405a; }
+    .subtitle { text-align:center; margin:4px 0 22px; font-size:12px; text-transform:uppercase; letter-spacing:2.2px; color:#9a927f; }
+    .status { min-height:65px; border-radius:16px; background:#f1ede3; display:flex; align-items:center; justify-content:center; text-align:center; padding:10px 14px; font-weight:800; font-size:16px; }
+    .turn-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:7px; }
+    .dice-wrap { margin:20px auto 16px; perspective:600px; }
+    .dice { width:92px; height:92px; border:0; border-radius:20px; background:white; box-shadow:0 8px 15px rgba(64,70,82,.16),inset 0 -4px 8px rgba(0,0,0,.05); display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); padding:17px; cursor:pointer; transition:.15s; }
+    .dice:hover { transform:translateY(-3px); } .dice:active { transform:translateY(1px) scale(.97); } .dice.disabled { opacity:.55; cursor:default; }
+    .pip { width:13px; height:13px; border-radius:50%; background:#39445e; justify-self:center; align-self:center; opacity:0; }
+    .dice[data-v="1"] .pip:nth-child(5),.dice[data-v="2"] .pip:nth-child(1),.dice[data-v="2"] .pip:nth-child(9),.dice[data-v="3"] .pip:nth-child(1),.dice[data-v="3"] .pip:nth-child(5),.dice[data-v="3"] .pip:nth-child(9),.dice[data-v="4"] .pip:nth-child(1),.dice[data-v="4"] .pip:nth-child(3),.dice[data-v="4"] .pip:nth-child(7),.dice[data-v="4"] .pip:nth-child(9),.dice[data-v="5"] .pip:nth-child(1),.dice[data-v="5"] .pip:nth-child(3),.dice[data-v="5"] .pip:nth-child(5),.dice[data-v="5"] .pip:nth-child(7),.dice[data-v="5"] .pip:nth-child(9),.dice[data-v="6"] .pip:nth-child(1),.dice[data-v="6"] .pip:nth-child(3),.dice[data-v="6"] .pip:nth-child(4),.dice[data-v="6"] .pip:nth-child(6),.dice[data-v="6"] .pip:nth-child(7),.dice[data-v="6"] .pip:nth-child(9) { opacity:1; }
+    .legend { margin-top:auto; display:grid; gap:8px; }
+    .player { height:44px; border-radius:13px; display:flex; align-items:center; gap:10px; padding:8px 10px; background:#f6f3ea; font-size:13px; font-weight:800; } .player.active { outline:2px solid #d2c8ae; background:white; }
+    .mini-piece { width:23px; height:23px; border-radius:50%; border:2px solid white; box-shadow:0 2px 5px rgba(0,0,0,.18); } .mini-piece.red { background:var(--red); } .mini-piece.blue { background:var(--blue); }
+    .score { margin-left:auto; color:#8d8778; font-size:12px; }.reset { margin-top:12px; border:0; border-radius:12px; height:40px; background:#35405a; color:white; font-weight:800; cursor:pointer; }
+    @media (max-width:900px) { .app { grid-template-columns:1fr; gap:12px; padding:10px; align-content:start; }.board-shell { width:min(94vw,66vh); }.panel { width:min(94vw,620px); min-height:0; height:auto; margin:0 auto; padding:12px 14px; display:grid; grid-template-columns:1fr 90px 1.25fr; align-items:center; gap:10px; }.panel h1,.panel .subtitle { grid-column:1/-1; }.panel h1 { font-size:28px; }.subtitle { margin:0 0 4px }.status { min-height:58px }.dice-wrap { margin:0 }.dice { width:74px;height:74px;padding:13px }.legend { margin:0 }.player { height:36px }.reset { grid-column:1/-1 }.turn-dot { margin-right:4px } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="board-shell" aria-label="Parchís board">
+      <div class="board"><div class="grid" id="grid"></div>
+        <div class="yard red"><div class="inner-yard"></div><i class="pawn-slot"></i><i class="pawn-slot"></i><i class="pawn-slot"></i><i class="pawn-slot"></i></div>
+        <div class="yard blue"><div class="inner-yard"></div><i class="pawn-slot"></i><i class="pawn-slot"></i><i class="pawn-slot"></i><i class="pawn-slot"></i></div>
+        <div class="yard green"><div class="inner-yard"></div><i class="pawn-slot"></i><i class="pawn-slot"></i><i class="pawn-slot"></i><i class="pawn-slot"></i></div>
+        <div class="yard yellow"><div class="inner-yard"></i><i class="pawn-slot"></i><i class="pawn-slot"></i><i class="pawn-slot"></i><i class="pawn-slot"></i></div>
+        <div class="home"></div><div class="center-star">✦</div>
+        <div id="pawns"></div>
+      </div>
+    </section>
+    <aside class="panel">
+      <h1>Parchís</h1><div class="subtitle">Race to the crown</div>
+      <div class="status" id="status"><span><b>Roll the dice</b></span></div>
+      <div class="dice-wrap"><button class="dice" id="dice" data-v="1" aria-label="Roll dice"></button></div>
+      <div class="legend">
+        <div class="player active" id="human"><span class="mini-piece red"></span><span>You</span><span class="score" id="humanScore">0 home</span></div>
+        <div class="player" id="cpu"><span class="mini-piece blue"></span><span>Computer</span><span class="score" id="cpuScore">0 home</span></div>
+      </div>
+      <button class="reset" id="reset">New game</button>
+    </aside>
+  </main>
+<script>
+const colors=['red','blue','green','yellow'];
+const human='red', cpu='blue';
+let turn=human, rolled=false, die=1, pawns=[], busy=false, gameOver=false;
+const grid=document.getElementById('grid'), pawnsEl=document.getElementById('pawns'), status=document.getElementById('status'), dice=document.getElementById('dice'), reset=document.getElementById('reset');
+for(let i=0;i<9;i++) dice.insertAdjacentHTML('beforeend','<i class="pip"></i>');
+
+// 15x15 Parchís lanes: outer track plus four colored home lanes.
+const path=new Map();
+function c(x,y,cls='',safe=false){const i= y*15+x; if(!grid.children[i]){} }
+for(let y=0;y<15;y++) for(let x=0;x<15;x++) {
+  const el=document.createElement('div'); el.className='cell'; el.dataset.x=x; el.dataset.y=y;
+  // main cross-shaped track
+  if((y>=6&&y<=8)||(x>=6&&x<=8)) el.style.visibility='visible'; else el.style.visibility='hidden';
+  // Main white lane cells
+  if((y===6||y===8||x===6||x===8)&& (y>=6&&y<=8||x>=6&&x<=8)) el.style.visibility='visible';
+  // Hide the center cross except colored home arms and blank center
+  if(x>=6&&x<=8&&y>=6&&y<=8) el.style.visibility='hidden';
+  grid.appendChild(el);
+}
+// redraw visible cross sections and lanes
+for(let i=0;i<225;i++){const el=grid.children[i],x=i%15,y=Math.floor(i/15);el.style.visibility='hidden';}
+for(let x=0;x<15;x++){ if(x===6||x===7||x===8) continue; }
+// board ring track
+const ring=[];
+for(let x=6;x<=8;x++) ring.push([x,0]);
+for(let y=1;y<=5;y++) ring.push([8,y]);
+for(let x=9;x<=14;x++) ring.push([x,6]);
+for(let y=6;y<=8;y++) ring.push([14,y]);
+for(let x=13;x>=9;x--) ring.push([x,8]);
+for(let y=9;y<=14;y++) ring.push([8,y]);
+for(let x=7;x>=0;x--) ring.push([x,8]);
+for(let y=7;y>=6;y--) ring.push([0,y]);
+for(let x=1;x<=5;x++) ring.push([x,6]);
+for(let y=5;y>=0;y--) ring.push([6,y]);
+// Ring is 68 exactly
+ring.forEach(([x,y],n)=>{const el=grid.children[y*15+x];el.style.visibility='visible';el.classList.remove('hidden');if([0,8,13,21,26,34,39,47,52,60].includes(n))el.classList.add('safe');});
+// colored entries and home lanes
+const lanes={red:[[1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7]],blue:[[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7]],green:[[7,13],[7,12],[7,11],[7,10],[7,9],[7,8],[7,7]],yellow:[[13,7],[12,7],[11,7],[10,7],[9,7],[8,7],[7,7]]};
+Object.entries(lanes).forEach(([color,pts])=>pts.forEach(([x,y])=>{const el=grid.children[y*15+x];el.style.visibility='visible';el.classList.add(color);}));
+// ring entry offsets: red 0, blue 17, green 34, yellow 51
+const starts={red:0,blue:17,green:34,yellow:51};
+const ringIndex=new Map(ring.map((p,i)=>[p.join(','),i]));
+function coordFor(color,progress){
+  if(progress<0) return yardCoord(color, Math.abs(progress));
+  if(progress<=67) {const pos=(starts[color]+progress)%68;return ring[pos];}
+  if(progress>=68&&progress<=73){const lane=lanes[color];return lane[progress-68];}
+  return [7,7];
+}
+function yardCoord(color,slot){
+  const arr={red:[[2.1,2.1],[3.2,2.1],[2.1,3.2],[3.2,3.2]],blue:[[11.9,2.1],[13,2.1],[11.9,3.2],[13,3.2]],green:[[2.1,11.9],[3.2,11.9],[2.1,13],[3.2,13]],yellow:[[11.9,11.9],[13,11.9],[11.9,13],[13,13]]};
+  return arr[color][slot||0];
+}
+function init(){
+  pawns=[];pawnsEl.innerHTML='';turn=human;rolled=false;die=1;busy=false;gameOver=false;dice.dataset.v='1';dice.classList.remove('disabled');
+  colors.forEach(color=>{for(let i=0;i<4;i++){const p={color,id:`${color}-${i}`,slot:i,progress:-1,el:null,home:false};pawns.push(p);const el=document.createElement('button');el.className=`pawn ${color}`;el.dataset.id=p.id;el.title=`${color} pawn`;el.addEventListener('click',()=>pawnClick(p));p.el=el;pawnsEl.appendChild(el);}});
+  update();renderPawns();setStatus('<b>Roll the dice</b>',human);
+}
+function setStatus(html,color){status.innerHTML=`<span><i class="turn-dot" style="background:${color==='red'?'#ef5b63':color==='blue'?'#3d8ef7':'#47bd7a'}"></i>${html}</span>`;}
+function renderPawns(){
+  pawns.forEach(p=>{let pos;if(p.progress<0)pos=yardCoord(p.color,p.slot);else pos=coordFor(p.color,p.progress);p.el.style.left=(pos[0]*100/15+100/30)+'%';p.el.style.top=(pos[1]*100/15+100/30)+'%';});
+}
+function pawnClick(p){if(busy||gameOver||turn!==human||p.color!==human||!rolled)return;const moves=legalMoves(p,die);if(!moves)return;movePawn(p,die);}
+function legalMoves(p,d){
+  if(p.home)return false;
+  if(p.progress<0)return d===5;
+  if(p.progress+d>73)return false;
+  return true;
+}
+function movePawn(p,d){busy=true;p.el.classList.remove('selectable');
+  if(p.progress<0)p.progress=0;else p.progress+=d;
+  if(p.progress===73)p.home=true;
+  if(p.home)p.progress=73;
+  setStatus(p.color===human?'<b>Nice move!</b>':'<b>Computer moves</b>',p.color);
+  renderPawns();
+  setTimeout(()=>{captureCheck(p);renderPawns();update();busy=false;if(gameOver)return;if(d===5||d===6){if(turn===human){rolled=false;setStatus('<b>Roll again!</b>',human);dice.classList.remove('disabled');}else setTimeout(cpuTurn,450);}else switchTurn();},420);
+}
+function captureCheck(p){if(p.progress<0||p.progress>=68||p.home)return;const pos=coordFor(p.color,p.progress);const safe=isSafePos(pos,p.color);if(safe)return;const same=pawns.filter(q=>q.color!==p.color&&q.progress>=0&&q.progress<68&&coordFor(q.color,q.progress).join(',')===pos.join(','));same.forEach(q=>{q.progress=-1;q.home=false;});if(same.length)setStatus('<b>Captured!</b>',p.color);}
+function isSafePos(pos,color){const n=ringIndex.get(pos.join(','));return [0,8,13,21,26,34,39,47,52,60].includes(n);}
+function update(){document.querySelectorAll('.pawn').forEach(e=>e.classList.remove('selectable'));pawns.forEach(p=>{if(p.color===turn&&rolled&&legalMoves(p,die))p.el.classList.add('selectable');});document.getElementById('humanScore').textContent=`${pawns.filter(p=>p.color==='red'&&p.home).length} home`;document.getElementById('cpuScore').textContent=`${pawns.filter(p=>p.color==='blue'&&p.home).length} home`;document.getElementById('human').classList.toggle('active',turn==='red');document.getElementById('cpu').classList.toggle('active',turn==='blue');dice.classList.toggle('disabled',turn!==human||rolled||busy||gameOver);
+}
+function switchTurn(){turn=turn===human?cpu:human;rolled=false;die=1;dice.dataset.v='1';update();if(turn===cpu){setStatus('<b>Computer is thinking…</b>',cpu);setTimeout(cpuTurn,650);}else setStatus('<b>Your turn — roll</b>',human);}
+function cpuTurn(){if(gameOver||turn!==cpu)return;if(rolled){return;}rolled=true;die=Math.floor(Math.random()*6)+1;dice.dataset.v=die;dice.classList.add('rolling');setTimeout(()=>{dice.classList.remove('rolling');const opts=pawns.filter(p=>p.color===cpu&&legalMoves(p,die));update();if(!opts.length){setStatus('<b>No move</b>',cpu);setTimeout(()=>switchTurn(),700);return;}opts.sort((a,b)=>b.progress-a.progress);setStatus(`<b>Rolled ${die}</b>`,cpu);setTimeout(()=>movePawn(opts[0],die),500);},300);}
+function roll(){if(busy||gameOver||turn!==human||rolled)return;rolled=true;die=Math.floor(Math.random()*6)+1;dice.dataset.v=die;let n=0;const tick=setInterval(()=>{dice.dataset.v=(n++%6)+1;if(n>12){clearInterval(tick);dice.dataset.v=die;finishRoll();}},55);}
+function finishRoll(){const opts=pawns.filter(p=>p.color===human&&legalMoves(p,die));update();if(!opts.length){setStatus(`<b>Rolled ${die} — no move</b>`,human);setTimeout(()=>switchTurn(),850);}else setStatus(`<b>Rolled ${die}</b><br>Select a pawn`,human);}
+dice.addEventListener('click',roll);reset.addEventListener('click',init);
+setInterval(()=>{if(gameOver)return;const winner=pawns.find(p=>pawns.filter(q=>q.color===p.color&&q.home).length===4);if(winner){gameOver=true;busy=true;setStatus(winner.color===human?'<b>You won! 🎉</b>':'<b>Computer wins</b>',winner.color);dice.classList.add('disabled');}},250);
+init();
+</script>
+</body>
+</html>
